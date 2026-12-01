@@ -1,4 +1,4 @@
-"""Matrices/tensors for getting spline coefficients from derivatives."""
+"""Matrix for getting cubic spline coefficients from values and derivatives."""
 
 import numpy as np
 

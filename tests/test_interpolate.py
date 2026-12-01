@@ -1079,8 +1079,8 @@ def test_interp2d_interp3d_cubic_half_precision():
 
 
 @pytest.mark.unit
-def test_interp2d_cubic_mixed_dtypes():
-    """The result keeps the precision of f, its derivatives, the knots and queries."""
+def test_interp_cubic_mixed_dtypes():
+    """2D and 3D results keep the precision of f, its derivatives, knots and queries."""
     rng = np.random.default_rng(2)
     x = np.sort(np.concatenate([[0, 3], rng.uniform(0, 3, 8)]))
     y = np.sort(np.concatenate([[0, 3], rng.uniform(0, 3, 7)]))
@@ -1112,7 +1112,12 @@ def test_interp2d_cubic_mixed_dtypes():
     # float32 knots and values queried in float64 give float64, as from interp2d
     f32 = f.astype(np.float32)
     interp = Interpolator2D(x32, y32, f32, "cubic")
-    assert interp(xq, yq).dtype == jnp.float64
+    out = interp(xq, yq)
+    c = lambda a: jnp.asarray(a, float)
+    kw = {m: c(v) for m, v in interp.derivs.items()}
+    ref = interp2d(xq, yq, c(x32), c(y32), c(f32), "cubic", **kw)
+    assert out.dtype == jnp.float64
+    np.testing.assert_allclose(out, ref, rtol=1e-12, atol=1e-12)
     z32 = y32[:5]
     interp = Interpolator3D(x32, y32, z32, np.ones((10, 9, 5), np.float32), "cubic")
     assert interp(xq, yq, yq % 1).dtype == jnp.float64
