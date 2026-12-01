@@ -23,7 +23,7 @@ from interpax import (
     interp2d,
     interp3d,
 )
-from interpax._spline import _find_cell
+from interpax._spline import _field_names, _find_cell
 
 jax_config.update("jax_enable_x64", True)
 
@@ -1031,15 +1031,12 @@ def test_interp2d_interp3d_cubic_are_tensor_products(derivative, dtype):
         return functools.reduce(lambda a, b: a[..., None, :] * b, fields)
 
     for n, fun in [(2, interp2d), (3, interp3d)]:
-        names = ["f", "fx", "fy", "fz", "fxy", "fxz", "fyz", "fxyz"]
-        kw = {}
-        for name in names:
-            axes = "xyz"[:n]
-            if any(c not in axes for c in name[1:]):
-                continue
-            kw[name] = outer(
-                [ders[a] if c in name else vals[a] for a, c in enumerate(axes)]
+        kw = {
+            name: outer(
+                [ders[a] if c in name else vals[a] for a, c in enumerate("xyz"[:n])]
             )
+            for name in _field_names(n)
+        }
         f = kw.pop("f")
         out = fun(*q[:n], *grids[:n], f, "cubic", derivative[:n], extrap=True, **kw)
         ref = functools.reduce(lambda a, b: a * b, h[:n])
@@ -1057,8 +1054,7 @@ def test_interp2d_interp3d_cubic_half_precision():
     grids = [np.sort(rng.uniform(0, 3, n)) for n in (12, 11, 10)]
     q = [rng.uniform(0.1, 2.9, 500) for _ in range(3)]
     for n, fun in [(2, interp2d), (3, interp3d)]:
-        names = ("fx", "fy", "fz", "fxy", "fxz", "fyz", "fxyz")
-        names = [m for m in names if set(m[1:]) <= set("xyz"[:n])]
+        names = _field_names(n)[1:]
         shape = tuple(len(g) for g in grids[:n])
         half = [jnp.asarray(a, jnp.bfloat16) for a in (*q[:n], *grids[:n])]
         fields = {m: jnp.asarray(rng.normal(size=shape), jnp.bfloat16) for m in names}
@@ -1130,7 +1126,7 @@ def test_interp3d_cubic_high_derivative_on_small_float32_cells():
     The derivative scales of all axes together may overflow where the result does not.
     """
     rng = np.random.default_rng(0)
-    names = ("fx", "fy", "fz", "fxy", "fxz", "fyz", "fxyz")
+    names = _field_names(3)[1:]
     cases = [
         ((1e-5, 1e-5, 1e-5), (3, 3, 3), 1e-30),
         ((1e-5, 1e-5, 1e-5), (3, 3, 2), 0.0),
@@ -1167,8 +1163,7 @@ def test_interp2d_interp3d_cubic_float32_offset():
     grids.append(grids[1])
     q = [r(rng.uniform(0.1, 2.9, 300)) for _ in range(3)]
     for n, fun in [(2, interp2d), (3, interp3d)]:
-        names = ("fx", "fy", "fz", "fxy", "fxz", "fyz", "fxyz")
-        names = [m for m in names if set(m[1:]) <= set("xyz"[:n])]
+        names = _field_names(n)[1:]
         shape = tuple(len(g) for g in grids[:n])
         f = r(1e4 + rng.normal(size=shape))
         fields = {m: r(rng.normal(size=shape)) for m in names}
