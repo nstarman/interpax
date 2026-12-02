@@ -1179,8 +1179,24 @@ def test_interp2d_interp3d_cubic_float32_offset():
 
 
 @pytest.mark.unit
+def test_interp2d_interp3d_cubic_repeated_knot():
+    """Extrapolating past a repeated end knot is finite, as its cell has no width."""
+    rng = np.random.default_rng(0)
+    x = np.array([0, 0, 1, 2, 3.0])
+    xq, yq = np.array([-0.5, 0.5, 1.5]), np.array([1.0, 1.0, 1.0])
+    f = rng.normal(size=(5, 5))
+    kw: dict = dict(fx=f, fy=f, fxy=f)
+    out = interp2d(xq, yq, x, x, f, "cubic", (1, 1), extrap=True, **kw)
+    assert np.all(np.isfinite(out))
+    f = rng.normal(size=(5, 5, 5))
+    kw = {m: f for m in _field_names(3)[1:]}
+    out = interp3d(xq, yq, yq, x, x, x, f, "cubic", (1, 1, 1), extrap=True, **kw)
+    assert np.all(np.isfinite(out))
+
+
+@pytest.mark.unit
 def test_interp2d_cubic_float32_knot_gradient():
-    """Derivatives with respect to the knots match float64 with float32 weights."""
+    """Gradients with respect to the knots in float32 match those in float64."""
     rng = np.random.default_rng(1)
     x = np.sort(np.concatenate([[0, 2], rng.uniform(0, 2, 5)]))
     y = np.linspace(-1, 1, 6)
